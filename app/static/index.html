@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EvalForge — LLM Evaluation</title>
+  <meta name="description" content="Run and compare reproducible LLM evaluations.">
+  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/benchmarks.css">
+  <link rel="stylesheet" href="/static/ollama.css">
+  <link rel="stylesheet" href="/static/milestone.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="EvalForge home">
+      <span class="brand-mark">E</span>
+      <span>EvalForge</span>
+    </a>
+    <div class="system-status"><span class="status-dot"></span>System online</div>
+    <a class="docs-link" href="/docs">API docs</a>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div>
+        <p class="eyebrow">Evaluation workspace</p>
+        <h1>Measure model quality.<br><span>Keep every run reproducible.</span></h1>
+        <p class="lede">Create an experiment, evaluate a prompt against test cases, and inspect quality, latency, and token usage—all without writing an API request.</p>
+      </div>
+      <button class="primary hero-action" id="newExperimentBtn">+ New experiment</button>
+    </section>
+
+    <section class="stats" aria-label="Evaluation summary">
+      <article><span>Experiments</span><strong id="experimentCount">—</strong></article>
+      <article><span>Total runs</span><strong id="runCount">—</strong></article>
+      <article><span>Completed</span><strong id="completedCount">—</strong></article>
+      <article><span>Average score</span><strong id="averageScore">—</strong></article>
+    </section>
+
+    <section class="benchmark-library">
+      <div class="section-heading"><div><p class="eyebrow">Ready-to-run datasets</p><h2>Benchmark library</h2></div></div>
+      <div class="benchmark-grid">
+        <article class="benchmark-card featured">
+          <div class="benchmark-top"><span class="dataset-icon">∑</span><span class="availability ready">Ready</span></div>
+          <h3>GSM8K</h3><p>Grade-school math word problems with automatic numeric answer scoring.</p>
+          <div class="benchmark-meta"><span>Math reasoning</span><span>8.5K cases</span></div>
+          <button class="primary benchmark-btn" data-benchmark="gsm8k">Configure & run</button>
+        </article>
+        <article class="benchmark-card">
+          <div class="benchmark-top"><span class="dataset-icon">&lt;/&gt;</span><span class="availability ready">Ready</span></div>
+          <h3>HumanEval</h3><p>Python code-generation tasks graded in a restricted, resource-limited sandbox.</p>
+          <div class="benchmark-meta"><span>Code generation</span><span>164 cases</span></div>
+          <button class="secondary benchmark-btn" data-benchmark="humaneval">Configure & run</button>
+        </article>
+        <article class="benchmark-card">
+          <div class="benchmark-top"><span class="dataset-icon">R</span><span class="availability ready">Ready</span></div>
+          <h3>RAG pipeline</h3><p>Evaluate quality, context recall, faithfulness, traces, and latency.</p>
+          <div class="benchmark-meta"><span>Retrieval</span><span>HTTP adapter</span></div>
+          <button class="secondary benchmark-btn" data-benchmark="rag">Connect pipeline</button>
+        </article>
+        <article class="benchmark-card">
+          <div class="benchmark-top"><span class="dataset-icon">A</span><span class="availability ready">Ready</span></div>
+          <h3>AI agent</h3><p>Measure task success while preserving tool calls and execution traces.</p>
+          <div class="benchmark-meta"><span>Agent traces</span><span>HTTP adapter</span></div>
+          <button class="secondary benchmark-btn" data-benchmark="agent">Connect agent</button>
+        </article>
+        <article class="benchmark-card">
+          <div class="benchmark-top"><span class="dataset-icon">Aa</span><span class="availability ready">Ready</span></div>
+          <h3>Custom Q&A</h3><p>Build a small dataset in the browser with your own questions and expected answers.</p>
+          <div class="benchmark-meta"><span>Your data</span><span>Manual cases</span></div>
+          <button class="secondary benchmark-btn" data-benchmark="custom">Create dataset</button>
+        </article>
+      </div>
+    </section>
+
+    <section class="workspace">
+      <div class="section-heading">
+        <div><p class="eyebrow">Workspace</p><h2>Your experiments</h2></div>
+        <button class="secondary" id="refreshBtn">Refresh</button>
+      </div>
+      <div id="experimentGrid" class="experiment-grid"></div>
+      <div id="emptyState" class="empty-state" hidden>
+        <div class="empty-icon">◎</div>
+        <h3>No experiments yet</h3>
+        <p>Create your first experiment to begin evaluating model responses.</p>
+        <button class="primary" data-action="new-experiment">Create experiment</button>
+      </div>
+    </section>
+
+    <section id="runPanel" class="run-panel" hidden>
+      <div class="section-heading">
+        <div><p class="eyebrow">Run history</p><h2 id="selectedExperimentName">Experiment</h2></div>
+        <button class="primary" id="newRunBtn">+ New evaluation</button>
+      </div>
+      <div id="comparisonChart" class="comparison-chart"></div>
+      <div id="runsTable" class="table-wrap"></div>
+    </section>
+  </main>
+
+  <dialog id="experimentDialog">
+    <form id="experimentForm">
+      <div class="dialog-head"><div><p class="eyebrow">New workspace</p><h2>Create experiment</h2></div><button type="button" class="icon-btn" data-close>×</button></div>
+      <label>Name<input name="name" required maxlength="200" placeholder="e.g. Customer support prompts"></label>
+      <label>Description<textarea name="description" rows="3" placeholder="What are you comparing?"></textarea></label>
+      <p class="form-error" role="alert"></p>
+      <div class="dialog-actions"><button type="button" class="secondary" data-close>Cancel</button><button class="primary" type="submit">Create experiment</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="runDialog" class="wide-dialog">
+    <form id="runForm">
+      <div class="dialog-head"><div><p class="eyebrow">New run</p><h2>Configure evaluation</h2></div><button type="button" class="icon-btn" data-close>×</button></div>
+      <div class="form-grid">
+        <label>Provider<select name="provider"><option value="mock">Mock (no API key)</option><option value="openai">OpenAI</option></select></label>
+        <label>Model<input name="model" value="test-model" required></label>
+        <label>Prompt version<input name="prompt_version" value="v1" required></label>
+        <label>Fixed mock response<input name="fixed_response" value="Paris" placeholder="Used by mock provider"></label>
+      </div>
+      <label>Prompt template<textarea name="prompt_template" rows="2" required>{question}</textarea><small>Use {question} where each test question should appear.</small></label>
+      <label>Import JSONL dataset<input type="file" id="jsonlFile" accept=".jsonl,.json"><small>Each line needs question and expected fields.</small></label>
+      <label>Regression baseline<select name="baseline_run_id" id="runBaseline"><option value="">None</option></select></label>
+      <div class="cases-heading"><span>Test cases</span><button type="button" class="text-btn" id="addCaseBtn">+ Add case</button></div>
+      <div id="caseRows"></div>
+      <p class="form-error" role="alert"></p>
+      <div class="dialog-actions"><button type="button" class="secondary" data-close>Cancel</button><button class="primary" type="submit">Run evaluation</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="detailDialog" class="detail-dialog">
+    <div class="dialog-head"><div><p class="eyebrow">Evaluation details</p><h2>Run results</h2></div><button type="button" class="icon-btn" data-close>×</button></div>
+    <div id="runDetail"></div>
+  </dialog>
+
+  <dialog id="benchmarkDialog" class="wide-dialog">
+    <form id="benchmarkForm">
+      <div class="dialog-head"><div><p class="eyebrow">Standard benchmark</p><h2 id="benchmarkTitle">Run GSM8K</h2></div><button type="button" class="icon-btn" data-close>×</button></div>
+      <p class="dialog-copy" id="benchmarkCopy">The worker downloads the dataset automatically. Start with 10 questions to confirm your provider setup.</p>
+      <div class="form-grid">
+        <label>Save under experiment<select name="experiment_id" id="benchmarkExperiment" required></select></label>
+        <label>Questions<select name="limit"><option value="10">10 — quick test</option><option value="25">25</option><option value="50">50</option><option value="100">100</option></select></label>
+        <label>Provider<select name="provider" id="benchmarkProvider"><option value="ollama">Ollama (local models)</option><option value="mock">Mock (infrastructure test)</option><option value="openai">OpenAI</option></select></label>
+        <label id="benchmarkModelField">Model<input name="model" value="test-model"></label>
+      </div>
+      <fieldset id="ollamaModelPicker" class="model-picker"><legend>Ollama models</legend><div class="model-loading">Loading your models…</div></fieldset>
+      <label>Prompt template<textarea name="prompt_template" rows="4" required>Solve the following math problem. Show your reasoning, then finish with the numeric answer.
+
+{question}</textarea></label>
+      <label>Regression baseline<select name="baseline_run_id" id="benchmarkBaseline"><option value="">None</option></select></label>
+      <label>Fixed mock response<input name="fixed_response" value="42"><small>Only used when Mock is selected. Choose OpenAI for meaningful benchmark scores.</small></label>
+      <p class="cost-note"><strong>Comparison mode:</strong> selecting multiple Ollama models queues the exact same benchmark once for each model. Models run sequentially on the current worker.</p>
+      <p class="form-error" role="alert"></p>
+      <div class="dialog-actions"><button type="button" class="secondary" data-close>Cancel</button><button class="primary" type="submit">Queue benchmark</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="integrationDialog" class="wide-dialog">
+    <form id="integrationForm">
+      <div class="dialog-head"><div><p class="eyebrow">External pipeline</p><h2 id="integrationTitle">Connect RAG pipeline</h2></div><button type="button" class="icon-btn" data-close>×</button></div>
+      <p class="dialog-copy">EvalForge sends each test input as JSON and stores the returned answer, usage, and trace.</p>
+      <div class="form-grid"><label>Experiment<select name="experiment_id" id="integrationExperiment" required></select></label><label>Endpoint URL<input name="endpoint" placeholder="http://host.docker.internal:9000/evaluate" required></label></div>
+      <label>Adapter name<input name="model" value="my-pipeline" required></label>
+      <div id="integrationCases"></div><button type="button" class="text-btn" id="addIntegrationCase">+ Add test case</button>
+      <p class="form-error"></p><div class="dialog-actions"><button type="button" class="secondary" data-close>Cancel</button><button class="primary" type="submit">Queue evaluation</button></div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm-eval-worker
+spec:
+  replicas: 3
+  selector:
+    matchLabels: {app: llm-eval-worker}
+  template:
+    metadata:
+      labels: {app: llm-eval-worker}
+    spec:
+      containers:
+        - name: worker
+          image: llm-eval-platform:latest
+          command: ["rq", "worker", "--url", "redis://redis:6379/0", "evaluations"]
+          envFrom:
+            - configMapRef: {name: llm-eval-config}
+            - secretRef: {name: llm-eval-secrets}
+          resources:
+            requests: {cpu: 250m, memory: 256Mi}
+            limits: {cpu: 2, memory: 2Gi}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: llm-eval-worker
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: llm-eval-worker
+  minReplicas: 2
+  maxReplicas: 20
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: {type: Utilization, averageUtilization: 70}
