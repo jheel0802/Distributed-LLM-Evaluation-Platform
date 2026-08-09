@@ -76,14 +76,3 @@ Inline cases:
 
 JSONL cases use the same fields, with one object per line. For GSM8K use `dataset_name: "openai/gsm8k"` and a config such as `{"subset":"main","split":"test","limit":100}`. For HumanEval use `openai/openai_humaneval`. The current HumanEval adapter captures canonical solutions and test metadata; sandboxed code execution/pass@k should be added before treating it as a production code benchmark.
 
-## Production notes
-
-The Kubernetes files under `k8s/base` are runnable development manifests. Production should use managed PostgreSQL and Redis, an external secret manager, Alembic migrations, TLS/ingress, authentication, rate limits, provider retry/backoff, and queue-depth-based worker autoscaling. Never apply the placeholder API-key Secret unchanged.
-
-## Tests
-
-```bash
-python -m pip install -e '.[dev]'
-pytest -q
-ruff check .
-```
